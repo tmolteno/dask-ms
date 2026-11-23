@@ -110,5 +110,4 @@ ENV/
 
 # mypy
 .mypy_cache/
-pixi.lock
 pixi.toml
