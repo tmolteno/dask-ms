@@ -2,6 +2,19 @@
 History
 =======
 
+Unreleased
+----------
+* Size each table's I/O pool with ``DASKMS_IO_THREADS`` (issue #2).  Every
+  ``getcol`` and ``putcol`` of a table is submitted to one
+  ``ThreadPoolExecutor(1)`` (``table_executor.py``), so a run's reads and
+  writes were one thread wide however many dask threads its graph had: a
+  534 GB flag-and-average pass ran at ~1 core and 0.37 GB/s cold against a
+  7 GB/s disk, with all 20 dask workers parked in ``Future.result()``.
+  4 threads measured 2.0x end-to-end (307 s -> 155 s, write pass 273.9 s ->
+  118.1 s) with bit-identical output; 8 was slower and cost 46 GiB, because
+  memory scales with the chunks in flight, so the value belongs to the
+  caller's budget.  Default stays 1.
+
 0.2.37 (2026-11-17)
 --------------------
 * Move experimental zarr support to zarr-python 3 (port of the completed

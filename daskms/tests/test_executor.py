@@ -39,6 +39,41 @@ def test_executor():
     assert len(_executor_cache) == 0
 
 
+def test_executor_io_threads(monkeypatch):
+    """DASKMS_IO_THREADS sizes the per-table I/O pool (issue #2).
+
+    Read at construction, so a caller that sets it before the first table
+    opens gets it; unset or unusable falls back to the historical 1.
+    """
+    monkeypatch.delenv("DASKMS_IO_THREADS", raising=False)
+    ex = Executor("io-threads-default")
+    assert ex.impl._max_workers == 1
+    ex.impl.shutdown(wait=True)
+    del ex
+    assert len(_executor_cache) == 0
+
+    monkeypatch.setenv("DASKMS_IO_THREADS", "4")
+    ex = Executor("io-threads-4")
+    assert ex.impl._max_workers == 4
+    ex.impl.shutdown(wait=True)
+    del ex
+    assert len(_executor_cache) == 0
+
+    monkeypatch.setenv("DASKMS_IO_THREADS", "0")
+    ex = Executor("io-threads-zero")
+    assert ex.impl._max_workers == 1, "0 must not build a 0-thread pool"
+    ex.impl.shutdown(wait=True)
+    del ex
+    assert len(_executor_cache) == 0
+
+    monkeypatch.setenv("DASKMS_IO_THREADS", "not-a-number")
+    ex = Executor("io-threads-garbage")
+    assert ex.impl._max_workers == 1
+    ex.impl.shutdown(wait=True)
+    del ex
+    assert len(_executor_cache) == 0
+
+
 def test_executor_keys():
     """Test executor keys"""
     ex = Executor("foo")

@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 
 import logging
+import os
 from pathlib import Path
 from threading import Lock
 import weakref
@@ -38,8 +39,28 @@ class ExecutorMetaClass(type):
 
 class Executor(object, metaclass=ExecutorMetaClass):
     def __init__(self, key=STANDARD_EXECUTOR):
-        # Initialise a single thread
-        self.impl = impl = cf.ThreadPoolExecutor(1)
+        # I/O threads for this table.  Every getcol and putcol of the table
+        # runs here (reads.py's getter_wrapper, writes.py's putter_wrapper),
+        # so a single thread serialises a whole run's I/O: dask's worker
+        # threads all park in Future.result() behind it, and a large MS is
+        # read at one thread's rate whatever --workers says (measured 0.37
+        # GB/s cold against a 7 GB/s disk; tmolteno/dask-ms#2).
+        #
+        # DASKMS_IO_THREADS raises it -- read at construction, not import, so
+        # a caller may set it before the first table opens.  Default 1 keeps
+        # the historical behaviour; 4 measured 2.0x end-to-end on a 534 GB
+        # flag-and-average pass with bit-identical output, and memory scales
+        # with the chunks in flight, so the caller sizes it against its
+        # budget rather than its core count.
+        nthreads = 1
+        try:
+            nthreads = max(1, int(os.environ.get("DASKMS_IO_THREADS", "1")))
+        except ValueError:
+            log.warning(
+                "DASKMS_IO_THREADS=%r is not an integer; using 1",
+                os.environ.get("DASKMS_IO_THREADS"),
+            )
+        self.impl = impl = cf.ThreadPoolExecutor(nthreads)
         self.key = key
 
         # Register a finaliser shutting down the
