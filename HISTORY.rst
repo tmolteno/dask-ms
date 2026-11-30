@@ -2,7 +2,7 @@
 History
 =======
 
-0.2.38 (unreleased)
+0.2.38 (2026-11-30)
 -------------------
 * Size each table's I/O pool with ``DASKMS_IO_THREADS`` (issue #2).  Every
   ``getcol`` and ``putcol`` of a table is submitted to one
