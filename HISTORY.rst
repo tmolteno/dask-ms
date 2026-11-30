@@ -2,8 +2,8 @@
 History
 =======
 
-Unreleased
-----------
+0.2.38 (unreleased)
+-------------------
 * Size each table's I/O pool with ``DASKMS_IO_THREADS`` (issue #2).  Every
   ``getcol`` and ``putcol`` of a table is submitted to one
   ``ThreadPoolExecutor(1)`` (``table_executor.py``), so a run's reads and
